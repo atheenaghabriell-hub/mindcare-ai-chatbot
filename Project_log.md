@@ -1,38 +1,12 @@
-## 2026-10-31
+## 2026-11-27
 
-### Fixed
-Gemini API connection testing.
+### Stack migration
+- Replaced the Laravel/PHP runtime with Node.js, Express 5, React, TypeScript, and Vite.
+- Added a seeded in-memory store, production SPA fallback, and `/up` and `/api/health` health checks.
+- Updated Gemini chat to use multi-turn SSE streaming with explicit consent and readable API errors.
+- Added emergency hotline resources and deployment, diagnosis, and MVP testing documentation.
 
-### Investigation
-- Created isolated test_gemini.php endpoint.
-- Tested using PHP built-in server.
-- Verified connectivity to Gemini API.
-
-### Findings
-Error:
-API_KEY_INVALID
-
-Root Cause:
-The Gemini API key currently configured in the project is no longer valid.
-
-### Resolution
-- Generate a new Gemini API key.
-- Update local configuration.
-- Update Render environment variables.
-
-### Status
-✅ Root cause identified
-🔄 Awaiting API key replacement
-
-
-## 2026-11-01
-
-### Fixed
-Gemini API key replacement and connectivity verification.
-
-### Findings
-- Configured new Gemini API key in local `.env` and verified `GEMINI_MODEL=gemini-3.8-flash`.
-- Executed `test_gemini.php` and received HTTP 200 with Gemini reply "Connection successful!".
-
-### Status
-✅ API connection verified and active
+### Runtime
+- Requires Node.js `>=22.18.0`.
+- Start locally with `npm run dev`; build with `npm run build` and serve with `npm start`.
+- Application data is in memory and resets when the server restarts.

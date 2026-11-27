@@ -266,7 +266,6 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 }
 
 // --- SAFETY & CRISIS DETECTION SERVICE ---
-// Faithful to original Laravel CrisisDetectionService
 const CRISIS_PATTERNS = [
   /\b(kill myself|suicid(?:e|al)|want to die|wanna die|wish (?:i|I) (?:was|were) dead|better off dead|end my life|end it all|take my own life|hurt myself|self[- ]harm)\b/i,
   /\b(?:i don['’]?t want to (?:live|be alive)|i can['’]?t go on|i(?: am|'m) not worth living)\b/i,
@@ -289,7 +288,6 @@ const CRISIS_RESPONSE =
   'This chat cannot contact emergency services or guarantee that anyone is monitoring it.';
 
 // --- SENTIMENT SERVICE ---
-// Faithful to original Laravel SentimentService
 const POSITIVE_TERMS = ['calm', 'good', 'grateful', 'happy', 'hopeful', 'okay', 'relieved'];
 const NEGATIVE_TERMS = ['afraid', 'anxious', 'bad', 'down', 'lonely', 'sad', 'stressed', 'worried'];
 
@@ -1307,7 +1305,6 @@ app.get('/api/admin/safety-reviews', requireAdmin, (req: Request, res: Response)
     .filter((e) => new Date(e.expiresAt).getTime() > nowTime)
     .sort((a, b) => new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime())
     .map((e) => {
-      // Create pseudonymous hash case identifier as done in Laravel
       const hash = crypto.createHmac('sha256', 'mindcare-secret-salt').update(e.id).digest('hex').slice(0, 16);
       return {
         id: e.id,
