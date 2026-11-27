@@ -1,10 +1,10 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express, { type Request, type Response, type NextFunction } from 'express';
 import cors from 'cors';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import { GoogleGenAI, GenerateContentResponse } from '@google/genai';
+import { GoogleGenAI, type GenerateContentResponse } from '@google/genai';
 
 dotenv.config();
 
@@ -1320,6 +1320,11 @@ app.get('/api/admin/safety-reviews', requireAdmin, (req: Request, res: Response)
   return res.json({ events: activeEvents });
 });
 
+// Health Check Endpoints
+app.get(['/up', '/api/health'], (_req: Request, res: Response) => {
+  res.json({ status: 'ok', runtime: 'node-express' });
+});
+
 // --- FRONTEND INTEGRATION ---
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
@@ -1332,8 +1337,11 @@ async function startServer() {
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
-      res.sendFile(path.resolve(distPath, 'index.html'));
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (req.method === 'GET' && !req.path.startsWith('/api')) {
+        return res.sendFile(path.resolve(distPath, 'index.html'));
+      }
+      next();
     });
   }
 

@@ -1,41 +1,34 @@
-# MindCare MVP setup and test run
+# MindCare MVP Setup and Testing Guide
 
-This is a student capstone prototype, not a clinical service or emergency response system.
+This is an educational wellbeing prototype, not a clinical service or emergency response system.
 
-## Local setup
+## Local Setup
 
-1. Open a terminal in the repository root.
-2. Install PHP dependencies if needed: `composer install`.
-3. Copy `.env.example` to `.env` only if `.env` does not already exist. Keep `.env` private and out of Git.
-4. Generate an application key only for a fresh local setup: `php artisan key:generate`.
-5. Apply additive migrations: `php artisan migrate`.
-6. Run automated tests: `php artisan test`.
-7. Start the web server: `php artisan serve`, then open the URL printed by Artisan.
+1. Ensure Node.js `>=22.18.0` and npm are installed.
+2. Install dependencies: `npm install`
+3. Copy `.env.example` to `.env` if needed and configure `GEMINI_API_KEY`.
+4. Typecheck and build:
+   - `npm run lint`
+   - `npm run build`
+5. Start the development server: `npm run dev` (binds to `0.0.0.0:3000`).
+6. Test production mode locally:
+   - `npm run build && NODE_ENV=production npm start`
+   - Verify `GET http://127.0.0.1:3000/api/health` returns `{"status":"ok","runtime":"node-express"}`.
 
-SQLite is the local default. Production should use a supported managed database, HTTPS, secure backups, least-privilege credentials, and `APP_DEBUG=false`.
+## Demo Credentials
 
-## User flow
+The in-memory store seeds two accounts on server start:
 
-1. Register an account and acknowledge the prototype's privacy notice. Email verification is temporarily disabled by default; set `EMAIL_VERIFICATION_REQUIRED=true` when a working mail provider is configured.
-2. Use the dashboard to record mood check-ins and create conversations.
-3. Review privacy settings. Gemini chat remains disabled until the user opts in to processing messages with Gemini.
-4. To enable Gemini locally, set `GEMINI_API_KEY` and a currently supported `GEMINI_MODEL` in the ignored `.env` file. Never put a real API key in source, chat, screenshots, or Git.
-5. The optional context-memory control is off by default. When enabled, a small number of recent messages from the same user's earlier conversations may be sent with a request.
-6. Account deletion requires password confirmation and cascades the account's conversations, messages, mood entries, sentiment metadata, usage metadata, and safety-review metadata.
+- **Regular User**: `demo@mindcare.internal` / `password123`
+- **Administrator**: `admin@mindcare.internal` / `admin12345`
 
-Messages are encrypted at the application layer using Laravel's `APP_KEY`. Back up and protect that key: changing it without a planned key-rotation procedure makes existing encrypted message content unreadable.
+## Core Verification Flows
 
-## Safety and admin behavior
-
-- Crisis phrase matching is only a basic heuristic. It can miss risk or raise false alarms; it is not a validated screening instrument.
-- Possible crisis phrases bypass Gemini and show emergency guidance. The app cannot call emergency services or ensure that a human is monitoring the application.
-- Metadata-only supervisor review is optional and requires a separate explicit opt-in. The record excludes message content and is scheduled for deletion after 30 days.
-- Run the scheduler for automatic retention cleanup: `php artisan schedule:work` during local testing. In production, configure the platform scheduler to run Laravel's scheduler every minute.
-- Admin pages show aggregate counts only. Access to the metadata-only review queue is restricted to admins and logged in `admin_audit_logs`.
-- Grant admin access only to a trusted, email-verified account from the project root: `php artisan mindcare:admin user@example.com`. Revoke it with `php artisan mindcare:admin user@example.com --remove`.
-
-Configure a working mail transport before enabling email verification. The local `MAIL_MAILER=log` setting writes verification messages to the application log instead of delivering email. With verification disabled, registration signs the user in without attempting to send an email.
-
-## Test coverage
-
-The suite checks registration acknowledgement, owner isolation, encrypted message storage, Gemini consent and mocked provider behavior, context-memory isolation, crisis-flow opt-in, admin separation, retention cleanup, mood input validation, and account deletion. Tests use SQLite in memory and mocked HTTP; passing tests do not certify clinical safety, production security, or the live Gemini account/model configuration.
+1. **Authentication & Registration**: Sign in with a demo account or register a new account after acknowledging the privacy notice.
+2. **Dashboard & Mood Check-ins**: Log a mood (`very_low` through `very_good`) with optional intensity (`1–5`) and confirm the Chart.js 7-day trend chart and reflection insight update.
+3. **Multi-Turn Gemini Chat**: Click **Start new conversation** or **New conversation**, choose a companion mode (`Supportive Listener`, `Guided Reflection`, `Calm & Grounding`), opt in to Gemini sharing if not already enabled, and send a message to verify SSE streaming and conversation history.
+4. **Crisis Detection & Footer Resources**:
+   - Sending a high-risk phrase returns immediate local crisis guidance and bypasses Gemini.
+   - Clicking **Emergency Mental Health Resources & Crisis Hotlines** in the footer opens the regional crisis hotline modal from any screen.
+5. **Privacy & Account Deletion**: Toggle Gemini consent, cross-conversation context memory, and opt-in metadata safety review in **Privacy**, or permanently delete an account with password confirmation.
+6. **Admin Analytics & Safety Queue**: Sign in as admin to view aggregate counts and the pseudonymized (`Case <hash>`) safety review queue.
