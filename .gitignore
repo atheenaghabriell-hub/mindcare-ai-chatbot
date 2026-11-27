@@ -10,5 +10,6 @@
 /.zed
 /auth.json
 /node_modules
+/vendor
 /dist
 Thumbs.db
