@@ -1,0 +1,7 @@
+{
+  "name": "MindCare AI Chatbot",
+  "description": "A supportive mental wellbeing companion and reflection tracker with crisis safety checks, mood trend analysis, and privacy controls.",
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
