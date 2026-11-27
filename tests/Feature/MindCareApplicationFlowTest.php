@@ -209,11 +209,11 @@ class MindCareApplicationFlowTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('mood-trend-chart')
+            ->assertSee('mood-trends-chart')
             ->assertSee('text-bg-success', false)
             ->assertSee('Good')
-            ->assertSee('window.mindCareMoodData')
-            ->assertSee('last 7 self-reported check-ins')
+            ->assertSee('data-mood-trends', false)
+            ->assertSee('last 30 days')
             ->assertSee('AI Reflection Insight')
             ->assertSee('The mood you selected most often in your recent check-ins is good.');
     }
@@ -232,24 +232,55 @@ class MindCareApplicationFlowTest extends TestCase
             ->assertSee('Your reflections are personal to you.');
     }
 
-    public function test_dashboard_chart_excludes_mood_entries_older_than_the_latest_seven(): void
+    public function test_dashboard_mood_trends_aggregate_30_days_and_average_daily_check_ins(): void
     {
         $user = User::factory()->create();
-        $oldestEntry = now()->startOfDay()->subDays(8);
+        $today = now()->startOfDay();
 
-        for ($daysAgo = 8; $daysAgo >= 1; $daysAgo--) {
-            MoodLog::factory()->for($user)->create([
-                'mood' => 'neutral',
-                'intensity' => 3,
-                'recorded_at' => now()->startOfDay()->subDays($daysAgo),
-            ]);
-        }
+        MoodLog::factory()->for($user)->create([
+            'mood' => 'good',
+            'intensity' => 5,
+            'recorded_at' => $today->copy()->addHours(9),
+        ]);
+        MoodLog::factory()->for($user)->create([
+            'mood' => 'neutral',
+            'intensity' => null,
+            'recorded_at' => $today->copy()->addHours(10),
+        ]);
+        MoodLog::factory()->for($user)->create([
+            'mood' => 'very_low',
+            'intensity' => null,
+            'recorded_at' => $today->copy()->subDay(),
+        ]);
+        $outsideRange = $today->copy()->subDays(30);
+        MoodLog::factory()->for($user)->create([
+            'mood' => 'very_good',
+            'intensity' => 5,
+            'recorded_at' => $outsideRange,
+        ]);
 
-        $this->actingAs($user)
-            ->get(route('dashboard'))
-            ->assertOk()
-            ->assertDontSee($oldestEntry->format('M j'))
-            ->assertSee(now()->startOfDay()->subDay()->format('M j'));
+        $response = $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression('/data-mood-trends="([^"]+)"/', $html);
+        preg_match('/data-mood-trends="([^"]+)"/', $html, $matches);
+        $trends = json_decode(
+            html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
+        $this->assertCount(30, $trends);
+        $this->assertSame($today->copy()->subDays(29)->toDateString(), $trends[0]['date']);
+        $this->assertSame($today->toDateString(), $trends[29]['date']);
+        $this->assertEquals(4.0, $trends[29]['score']);
+        $this->assertSame('good', $trends[29]['mood']);
+        $this->assertSame(2, $trends[29]['checkInCount']);
+        $this->assertSame(1, $trends[28]['score']);
+        $this->assertSame('very_low', $trends[28]['mood']);
+        $this->assertSame(1, $trends[28]['checkInCount']);
+        $this->assertNull($trends[0]['score']);
+        $this->assertNull($trends[0]['mood']);
+        $this->assertSame(0, $trends[0]['checkInCount']);
     }
 
     public function test_message_is_encrypted_at_rest_and_gemini_requires_explicit_consent(): void
@@ -383,6 +414,120 @@ class MindCareApplicationFlowTest extends TestCase
         );
     }
 
+    public function test_chat_composer_can_enable_gemini_without_changing_other_privacy_choices(): void
+    {
+        $user = User::factory()->create([
+            'context_memory_enabled' => true,
+            'crisis_review_consented_at' => now(),
+        ]);
+        $conversation = Conversation::factory()->for($user)->create();
+
+        $this->actingAs($user)
+            ->get(route('conversations.show', $conversation))
+            ->assertOk()
+            ->assertSee('Enable Gemini AI Chat')
+            ->assertSee('name="context_memory_enabled" value="1"', false)
+            ->assertSee('name="crisis_review_consent" value="1"', false);
+
+        $this->from(route('conversations.show', $conversation))
+            ->put(route('settings.privacy.update'), [
+                'gemini_consent' => '1',
+                'context_memory_enabled' => '1',
+                'crisis_review_consent' => '1',
+            ])
+            ->assertRedirect(route('conversations.show', $conversation));
+
+        $this->assertNotNull($user->fresh()->gemini_data_sharing_consented_at);
+        $this->assertTrue($user->fresh()->context_memory_enabled);
+        $this->assertNotNull($user->fresh()->crisis_review_consented_at);
+    }
+
+    public function test_empty_chat_shows_companion_modes_and_starter_prompts(): void
+    {
+        $user = User::factory()->create(['gemini_data_sharing_consented_at' => now()]);
+        $conversation = Conversation::factory()->for($user)->create();
+
+        $this->actingAs($user)
+            ->get(route('conversations.show', $conversation))
+            ->assertOk()
+            ->assertSee('Supportive Listener')
+            ->assertSee('Guided Reflection')
+            ->assertSee('Calm & Grounding')
+            ->assertSee('Talk through stress')
+            ->assertSee('Reflect on today')
+            ->assertSee('Try a grounding exercise');
+    }
+
+    public function test_quoted_api_key_and_deprecated_model_are_normalized(): void
+    {
+        config([
+            'services.gemini.api_key' => " 'test-key' ",
+            'services.gemini.model' => 'gemini-2.5-pro',
+        ]);
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [['text' => 'I am here to listen.']]],
+                ]],
+            ]),
+        ]);
+
+        $user = User::factory()->create(['gemini_data_sharing_consented_at' => now()]);
+        $conversation = Conversation::factory()->for($user)->create();
+
+        $this->actingAs($user)
+            ->postJson(route('messages.store', $conversation), ['content' => 'I feel worried today.'])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        Http::assertSent(fn ($request): bool => str_contains(
+            $request->url(),
+            '/models/gemini-3.8-flash:generateContent',
+        ) && $request->hasHeader('x-goog-api-key', 'test-key'));
+    }
+
+    public function test_unavailable_configured_model_falls_back_to_default_and_uses_selected_companion(): void
+    {
+        config([
+            'services.gemini.api_key' => 'test-key',
+            'services.gemini.model' => 'custom-gemini-model',
+        ]);
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push(['error' => ['status' => 'NOT_FOUND']], 404)
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [['text' => 'Let us take this slowly.']]],
+                    ]],
+                ]),
+        ]);
+
+        $user = User::factory()->create(['gemini_data_sharing_consented_at' => now()]);
+        $conversation = Conversation::factory()->for($user)->create();
+
+        $this->actingAs($user)
+            ->postJson(route('messages.store', $conversation), [
+                'content' => 'I feel overwhelmed.',
+                'companion_mode' => 'calm_grounding',
+            ])
+            ->assertOk()
+            ->assertJsonPath('reply', 'Let us take this slowly.');
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request): bool => str_contains(
+            $request->url(),
+            '/models/gemini-3.8-flash:generateContent',
+        ) && str_contains(
+            $request['systemInstruction']['parts'][0]['text'],
+            'Calm & Grounding Coach',
+        ));
+        $this->assertDatabaseHas('ai_usage_logs', [
+            'user_id' => $user->id,
+            'model' => 'gemini-3.8-flash',
+            'status' => 'succeeded',
+        ]);
+    }
+
     public function test_gemini_retries_a_temporary_failure_and_returns_visible_text_parts(): void
     {
         config([
@@ -417,7 +562,7 @@ class MindCareApplicationFlowTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function test_failed_gemini_request_logs_provider_status_without_chat_content_or_credentials(): void
+    public function test_exhausted_gemini_rate_limit_saves_supportive_fallback_and_logs_safe_diagnostics(): void
     {
         config([
             'services.gemini.api_key' => 'test-key',
@@ -439,7 +584,7 @@ class MindCareApplicationFlowTest extends TestCase
         $this->actingAs($user)
             ->post(route('messages.store', $conversation), ['content' => 'Private test message'])
             ->assertRedirect(route('conversations.show', $conversation))
-            ->assertSessionHasErrors('chat');
+            ->assertSessionMissing('errors');
 
         Log::shouldHaveReceived('warning')
             ->withArgs(fn (string $message, array $context): bool => $message === 'Gemini API request failed.'
@@ -459,6 +604,10 @@ class MindCareApplicationFlowTest extends TestCase
             ->once();
 
         $this->assertDatabaseHas('ai_usage_logs', ['user_id' => $user->id, 'status' => 'failed']);
+        $this->assertStringContainsString(
+            'trouble reaching the AI service',
+            $conversation->messages()->where('role', 'assistant')->firstOrFail()->content,
+        );
     }
 
     public function test_gemini_connection_failure_logs_sanitized_transport_details(): void
@@ -477,10 +626,11 @@ class MindCareApplicationFlowTest extends TestCase
         $user = User::factory()->create(['gemini_data_sharing_consented_at' => now()]);
         $conversation = Conversation::factory()->for($user)->create();
 
-        $this->actingAs($user)
+        $response = $this->actingAs($user)
             ->postJson(route('messages.store', $conversation), ['content' => 'Private test message'])
-            ->assertStatus(502)
-            ->assertJsonPath('success', false);
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        $this->assertStringContainsString('trouble reaching the AI service', $response->json('reply'));
 
         Log::shouldHaveReceived('warning')
             ->withArgs(fn (string $message, array $context): bool => $message === 'Gemini response failed.'
@@ -492,7 +642,7 @@ class MindCareApplicationFlowTest extends TestCase
             ->once();
     }
 
-    public function test_json_gemini_authentication_error_shows_safe_reason_and_log_reference(): void
+    public function test_json_gemini_authentication_error_returns_supportive_fallback_and_logs_diagnostics(): void
     {
         config([
             'services.gemini.api_key' => 'test-key',
@@ -511,48 +661,54 @@ class MindCareApplicationFlowTest extends TestCase
         $user = User::factory()->create(['gemini_data_sharing_consented_at' => now()]);
         $conversation = Conversation::factory()->for($user)->create();
 
-        $response = $this->actingAs($user)
+        $this->actingAs($user)
             ->postJson(route('messages.store', $conversation), ['content' => 'I feel worried today.'])
-            ->assertStatus(502)
-            ->assertJsonPath('success', false);
-
-        $diagnosticId = $response->json('diagnostic_id');
-        $this->assertIsString($diagnosticId);
-        $this->assertMatchesRegularExpression('/Gemini rejected the server credentials or API access/', $response->json('error'));
-        $this->assertStringContainsString($diagnosticId, $response->json('error'));
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        $this->assertStringContainsString(
+            'trouble reaching the AI service',
+            $conversation->messages()->where('role', 'assistant')->firstOrFail()->content,
+        );
 
         Log::shouldHaveReceived('warning')
             ->withArgs(fn (string $message, array $context): bool => $message === 'Gemini API request failed.'
                 && $context['http_status'] === 403
                 && $context['provider_status'] === 'PERMISSION_DENIED'
-                && $context['diagnostic_id'] === $diagnosticId)
+                && is_string($context['diagnostic_id'] ?? null))
             ->once();
 
         Log::shouldHaveReceived('warning')
             ->withArgs(fn (string $message, array $context): bool => $message === 'Gemini response failed.'
                 && $context['failure_code'] === 'authentication_failed'
-                && $context['diagnostic_id'] === $diagnosticId)
+                && is_string($context['diagnostic_id'] ?? null))
             ->once();
+        $this->assertDatabaseHas('ai_usage_logs', ['user_id' => $user->id, 'status' => 'failed']);
     }
 
-    public function test_json_gemini_failure_identifies_missing_model_configuration(): void
+    public function test_empty_model_configuration_defaults_to_current_gemini_model(): void
     {
         config([
             'services.gemini.api_key' => 'test-key',
             'services.gemini.model' => '',
         ]);
-        Http::preventStrayRequests();
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [['text' => 'I am here to listen.']]],
+                ]],
+            ]),
+        ]);
 
         $user = User::factory()->create(['gemini_data_sharing_consented_at' => now()]);
         $conversation = Conversation::factory()->for($user)->create();
 
         $response = $this->actingAs($user)
             ->postJson(route('messages.store', $conversation), ['content' => 'I feel worried today.'])
-            ->assertStatus(502)
-            ->assertJsonPath('success', false);
+            ->assertOk()
+            ->assertJsonPath('success', true);
 
-        $this->assertStringContainsString('GEMINI_MODEL is missing', $response->json('error'));
-        $this->assertNotEmpty($response->json('diagnostic_id'));
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/models/gemini-3.8-flash:generateContent')
+            && $request->hasHeader('x-goog-api-key', 'test-key'));
     }
 
     public function test_empty_gemini_response_logs_safe_candidate_metadata(): void
@@ -579,7 +735,7 @@ class MindCareApplicationFlowTest extends TestCase
         $this->actingAs($user)
             ->post(route('messages.store', $conversation), ['content' => 'Private test message'])
             ->assertRedirect(route('conversations.show', $conversation))
-            ->assertSessionHasErrors('chat');
+            ->assertSessionMissing('errors');
 
         Log::shouldHaveReceived('warning')
             ->withArgs(fn (string $message, array $context): bool => $message === 'Gemini API returned no text candidate.'
@@ -591,6 +747,10 @@ class MindCareApplicationFlowTest extends TestCase
             ->once();
 
         $this->assertDatabaseHas('ai_usage_logs', ['user_id' => $user->id, 'status' => 'failed']);
+        $this->assertStringContainsString(
+            'trouble reaching the AI service',
+            $conversation->messages()->where('role', 'assistant')->firstOrFail()->content,
+        );
     }
 
     public function test_context_memory_is_opt_in_and_only_uses_the_same_users_prior_history(): void

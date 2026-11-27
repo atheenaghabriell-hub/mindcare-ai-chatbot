@@ -73,9 +73,14 @@ class MessageController extends Controller
 
         $startedAt = hrtime(true);
         $diagnosticId = (string) Str::uuid();
+        $requestedMode = $request->input('companion_mode', 'supportive_listener');
+        $companionMode = is_string($requestedMode)
+            && in_array($requestedMode, ['supportive_listener', 'guided_reflection', 'calm_grounding'], true)
+                ? $requestedMode
+                : 'supportive_listener';
 
         try {
-            $reply = $gemini->reply($conversation, $diagnosticId);
+            $result = $gemini->reply($conversation, $diagnosticId, $companionMode);
         } catch (RuntimeException|ConnectionException $exception) {
             $this->recordUsage($request, $content, null, 'failed', $startedAt);
 
@@ -125,7 +130,15 @@ class MessageController extends Controller
                 ->withErrors(['chat' => $errorMessage.' Reference ID: '.$diagnosticId]);
         }
 
-        $this->recordUsage($request, $content, $reply, 'succeeded', $startedAt);
+        $reply = $result['reply'];
+        $this->recordUsage(
+            $request,
+            $content,
+            $reply,
+            $result['fallback'] ? 'failed' : 'succeeded',
+            $startedAt,
+            $result['model'],
+        );
         $conversation->messages()->create([
             'role' => 'assistant',
             'content' => $reply,
@@ -146,9 +159,10 @@ class MessageController extends Controller
         ?string $reply,
         string $status,
         int $startedAt,
+        ?string $model = null,
     ): void {
         $request->user()->aiUsageLogs()->create([
-            'model' => config('services.gemini.model') ?: 'unconfigured',
+            'model' => $model ?? (config('services.gemini.model') ?: 'gemini-3.8-flash'),
             'status' => $status,
             'duration_ms' => (int) ((hrtime(true) - $startedAt) / 1_000_000),
             'input_characters' => mb_strlen($prompt),

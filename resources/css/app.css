@@ -36,10 +36,95 @@ a {
 }
 
 .mc-footer {
-    padding: 1.25rem;
+    padding: 1.5rem 0 1rem;
+    color: #20302b;
+}
+
+.mc-safety-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #e4b7a4;
+    border-left: 6px solid #a33232;
+    border-radius: 12px;
+    background: #fff3ef;
+}
+
+.mc-safety-bar h2 {
+    margin: 0 0 .35rem;
+    color: #7f2424;
+    font-size: 1.15rem;
+    font-weight: 750;
+}
+
+.mc-safety-bar p {
+    margin: 0;
+    color: #4a3430;
+}
+
+.mc-hotline-button {
+    flex-shrink: 0;
+    font-weight: 700;
+}
+
+.mc-footer-note {
+    margin: .85rem 0 0;
     color: #65766e;
     font-size: .875rem;
     text-align: center;
+}
+
+.mc-emergency-guidance {
+    padding: 1rem 1.1rem;
+    border: 1px solid #e4b7a4;
+    border-radius: 10px;
+    background: #fff3ef;
+}
+
+.mc-emergency-guidance h3 {
+    color: #7f2424;
+    font-size: 1.1rem;
+    font-weight: 750;
+}
+
+.mc-emergency-guidance p:last-child {
+    margin-bottom: 0;
+}
+
+.mc-hotline-region {
+    padding: .8rem 0;
+    border-bottom: 1px solid #e7ece9;
+}
+
+.mc-hotline-region:last-of-type {
+    border-bottom: 0;
+}
+
+.mc-hotline-region h4 {
+    margin-bottom: .35rem;
+    color: #1d4739;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.mc-hotline-region ul,
+.mc-emergency-guidance ul {
+    margin-bottom: 0;
+    padding-left: 1.25rem;
+}
+
+@media (max-width: 767.98px) {
+    .mc-safety-bar {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 1rem;
+    }
+
+    .mc-hotline-button {
+        width: 100%;
+    }
 }
 
 .card {
@@ -246,6 +331,22 @@ button.danger {
     width: 100%;
     min-height: 230px;
     height: clamp(230px, 30vw, 300px);
+}
+
+.mood-chart-tooltip {
+    min-width: 150px;
+    padding: .65rem .8rem;
+    border: 1px solid #dce6e0;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 6px 20px rgb(23 60 41 / 12%);
+    color: #20302b;
+}
+
+.mood-chart-tooltip strong {
+    display: block;
+    margin-bottom: .25rem;
+    color: #1d4739;
 }
 
 .conversation-card {

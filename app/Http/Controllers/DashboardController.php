@@ -28,6 +28,48 @@ class DashboardController extends Controller
             'good' => 'good',
             'very_good' => 'very good',
         ];
+        $moodScores = [
+            'very_low' => 1,
+            'low' => 2,
+            'neutral' => 3,
+            'good' => 4,
+            'very_good' => 5,
+        ];
+        $today = now()->startOfDay();
+        $trendStart = $today->copy()->subDays(29);
+        $dailyMoods = $user->moodLogs()
+            ->whereBetween('recorded_at', [$trendStart, now()])
+            ->orderBy('recorded_at')
+            ->get(['mood', 'intensity', 'recorded_at'])
+            ->groupBy(fn ($mood) => $mood->recorded_at->toDateString());
+        $moodTrends30Days = collect(range(0, 29))
+            ->map(function (int $offset) use ($trendStart, $dailyMoods, $moodScores): array {
+                $date = $trendStart->copy()->addDays($offset);
+                $fullDate = $date->toDateString();
+                $checkIns = $dailyMoods->get($fullDate, collect());
+                $scores = $checkIns
+                    ->map(fn ($checkIn) => $checkIn->intensity ?? $moodScores[$checkIn->mood] ?? 3);
+                $score = $scores->isNotEmpty() ? round($scores->average(), 2) : null;
+                $mood = $score === null
+                    ? null
+                    : match (true) {
+                        $score < 1.5 => 'very_low',
+                        $score < 2.5 => 'low',
+                        $score < 3.5 => 'neutral',
+                        $score < 4.5 => 'good',
+                        default => 'very_good',
+                    };
+
+                return [
+                    'date' => $fullDate,
+                    'label' => $date->format('M j'),
+                    'fullDate' => $date->format('l, F j, Y'),
+                    'score' => $score,
+                    'mood' => $mood,
+                    'checkInCount' => $checkIns->count(),
+                ];
+            })
+            ->all();
 
         return view('dashboard.index', [
             'conversations' => $user->conversations()
@@ -36,11 +78,7 @@ class DashboardController extends Controller
                 ->limit(5)
                 ->get(),
             'moods' => $moods,
-            'moodChartData' => [
-                'labels' => $moods->map(fn ($mood) => $mood->recorded_at->format('M j'))->all(),
-                'intensities' => $moods->map(fn ($mood) => $mood->intensity ?? 3)->all(),
-                'moods' => $moods->pluck('mood')->all(),
-            ],
+            'moodTrends30Days' => $moodTrends30Days,
             'conversationCount' => $user->conversations()->count(),
             'moodCount' => $user->moodLogs()->count(),
             'reflectionInsight' => $mostCommonMood

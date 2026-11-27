@@ -109,22 +109,16 @@
 
     <div class="col-lg-5">
         <article class="card h-100 p-4">
-            <h2 class="h4 mb-1">Mood trend</h2>
-            <p class="text-secondary small mb-3" id="mood-chart-description">Your last 7 self-reported check-ins. This is not a clinical assessment.</p>
-            @if($moods->isNotEmpty())
-                <div class="mood-chart-wrap">
-                    <canvas id="mood-trend-chart" role="img" aria-label="Chart of your last 7 mood check-in intensity scores" aria-describedby="mood-chart-description"></canvas>
-                </div>
-                <script>window.mindCareMoodData = @js($moodChartData);</script>
-            @else
-                <div class="d-flex flex-column flex-grow-1 justify-content-center align-items-center text-center py-4">
-                    <span class="dashboard-stat-icon mb-3" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17 9 11l4 4 8-9"/><path d="M15 6h6v6"/></svg>
-                    </span>
-                    <p class="text-secondary mb-3">No mood entries recorded.</p>
-                    <a class="btn btn-outline-success btn-sm" href="#mood-checkin">Record your first mood</a>
-                </div>
-            @endif
+            <h2 class="h4 mb-1">Mood Trends</h2>
+            <p class="text-secondary small mb-3" id="mood-chart-description">Daily average mood scores from your check-ins over the last 30 days. This is not a clinical assessment.</p>
+            <div
+                id="mood-trends-chart"
+                class="mood-chart-wrap"
+                data-mood-trends="{{ json_encode($moodTrends30Days, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
+                role="img"
+                aria-label="30-day mood trends chart, scored from 1 to 5"
+                aria-describedby="mood-chart-description"
+            ></div>
         </article>
     </div>
 </section>
