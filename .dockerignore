@@ -16,8 +16,3 @@ storage/framework/sessions/*
 storage/framework/views/*
 database/*.sqlite*
 tests
-.phpunit.result.cache
-phpunit.xml
-README.md
-Project_log.md
-docs

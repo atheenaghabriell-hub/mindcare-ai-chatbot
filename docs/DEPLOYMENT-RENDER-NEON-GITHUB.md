@@ -60,7 +60,6 @@ GEMINI_MODEL=<model available to the configured Google account>
 5. Keep the same `APP_KEY` across deployments because chat messages use Laravel encrypted casts. Back it up securely; key loss makes existing messages unreadable.
 6. The Blueprint checks `/up` for health. Use Neon for durable application data; Render's free service filesystem is ephemeral, so do not rely on it for user records or uploads. The Blueprint uses Laravel's file cache to keep login throttling independent of Neon cache-table failures. File cache is per-instance and is cleared when the ephemeral filesystem is replaced; for multiple web instances, configure a shared cache backend and verify its availability.
 7. Leave `SESSION_DOMAIN` unset so the browser uses a host-only cookie. Leave `TRUSTED_PROXIES` unset unless the host requires forwarded-proxy headers. If required, configure only the trusted proxy IPs/CIDRs documented by that host; never set it to `*`. Login throttling also tracks normalized account identifiers independently of client IP.
-8. The Blueprint sends Laravel logs to both `storage/logs/laravel.log` and standard error (`LOG_CHANNEL=stack`, `LOG_STACK=single,stderr`). This makes application logs available in the admin-only **Application logs** page and in Render's application/container logs. In Render's Environment settings, keep these values as `LOG_CHANNEL=stack` and `LOG_STACK=single,stderr`; `LOG_CHANNEL=single` alone writes only to the container file and will not put Laravel errors in Render's application log stream. Render's filesystem is ephemeral, so use Render's log viewer when troubleshooting across restarts or deploys.
 
 ## Render deployment
 
@@ -72,15 +71,9 @@ The repository includes a minimal Docker runtime because Render does not provide
 4. Email verification is temporarily disabled by the Blueprint (`EMAIL_VERIFICATION_REQUIRED=false`), so registration works without a configured mail provider. Before enabling verification, set this to `true` and configure the prompted SMTP values (`MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS`) from a trusted provider. `MAIL_MAILER=smtp`, `MAIL_SCHEME=tls`, and port `587` are set in the Blueprint; adjust these to match the provider.
 5. Set `APP_URL` to the HTTPS URL Render assigns to the service. Laravel uses that HTTPS scheme when generating page, form, and Vite asset URLs, including behind Render's HTTP reverse proxy. Keep `APP_DEBUG=false`.
 6. Add GitHub Actions secrets `APP_KEY` and `NEON_MIGRATION_URL`, then run the manually confirmed migration workflow. The migration URL should be direct/non-pooled. Render's free plan does not run paid pre-deploy commands, so migrations are intentionally a separate, explicit step.
-7. Verify the service health check at `/up`, then register a test account and verify that the email arrives before exercising the app. Confirm Laravel application messages appear in Render logs and the database is Neon.
+7. Verify the service health check at `/up`, then register a test account and verify that the email arrives before exercising the app. Confirm Render logs go to standard error and the database is Neon.
 
 The Docker container runs `php artisan config:cache` at startup, after Render injects the service environment variables. Do not generate the config cache during the image build or commit `bootstrap/cache/config.php`; it contains resolved configuration values and must reflect the current runtime environment.
-
-### Small-memory deployments (2 GB RAM)
-
-The Docker image limits Apache to three prefork PHP workers, caps each PHP request at 128 MB, and configures a 64 MB shared OPcache. These are conservative starting limits for a small single-instance deployment, not a guarantee of total container memory usage: Apache, PHP extensions, the operating system, and any co-located services also use RAM. The database should remain external (such as Neon) on a 2 GB web host. If memory pressure persists, lower `MaxRequestWorkers` and `ServerLimit` together in `docker/apache-mpm.conf`; doing so also lowers simultaneous request capacity. The app calls Gemini synchronously, so requests can hold a worker while waiting on the provider.
-
-The local `composer dev` command starts only the PHP web server and Vite. It does not start a queue worker or a log-tail process; start those separately only if later features require them.
 
 GitHub Actions can run the daily expiry command using the Neon and application-key secrets, but it does **not** host the Laravel web app and does not replace a real scheduler/monitoring policy for high-risk workloads. Render's free web service may sleep when idle and has an ephemeral filesystem; user data remains in Neon PostgreSQL.
 
