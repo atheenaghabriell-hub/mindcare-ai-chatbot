@@ -97,7 +97,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_ENDPOINT')
-                ? (env('DB_SSLMODE', 'require') . ";options='endpoint=" . env('DB_ENDPOINT') . "'")
+                ? (env('DB_SSLMODE', 'require').";options='endpoint=".env('DB_ENDPOINT')."'")
                 : env('DB_SSLMODE', 'prefer'),
         ],
 

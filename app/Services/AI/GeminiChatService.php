@@ -147,6 +147,7 @@ class GeminiChatService
                 }
 
                 usleep(250_000);
+
                 continue;
             }
 

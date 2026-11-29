@@ -21,6 +21,27 @@ A web-based AI Mental Health Support Chatbot developed for capstone research.
 - Gemini API
 - VADER Sentiment Analysis
 
+## Run with Docker and Neon
+
+1. Copy the Docker-specific environment template without replacing any existing `.env`:
+   ```powershell
+   Copy-Item .env.docker.example .env.docker
+   ```
+2. Set `DB_URL` to your Neon pooled connection URL and keep it private. Generate an application key:
+   ```powershell
+   docker compose build
+   docker compose run --rm app php artisan key:generate --show
+   ```
+   Copy the generated key into `APP_KEY` in `.env.docker`.
+3. Before first use, apply the Laravel migrations to Neon using the direct (non-pooled) URL. Follow the [Neon deployment instructions](docs/DEPLOYMENT-RENDER-NEON-GITHUB.md#neon-postgresql).
+4. Start the app:
+   ```powershell
+   docker compose up --build
+   ```
+   Open `http://localhost:8080`. `docker compose down` stops the app.
+
+The container uses Neon for database-backed sessions. A missing database connection or unapplied migrations can cause login pages to return HTTP 500. Never commit `.env.docker` or share its secrets.
+
 ## Status
 
 Planning Phase

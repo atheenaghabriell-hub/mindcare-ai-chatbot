@@ -7,6 +7,7 @@ use App\Models\CrisisReviewEvent;
 use App\Models\Message;
 use App\Models\MoodLog;
 use App\Models\User;
+use App\Services\AI\GeminiChatException;
 use App\Services\Safety\CrisisDetectionService;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -452,7 +453,7 @@ class MindCareApplicationFlowTest extends TestCase
 
         Log::shouldHaveReceived('warning')
             ->withArgs(fn (string $message, array $context): bool => $message === 'Gemini response failed.'
-                && $context['exception'] === \App\Services\AI\GeminiChatException::class
+                && $context['exception'] === GeminiChatException::class
                 && $context['failure_code'] === 'quota_or_rate_limit'
                 && is_string($context['diagnostic_id'] ?? null)
                 && ! array_key_exists('exception_message', $context))

@@ -76,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
 
         if ($this->app->environment('production')) {
             config(['database.default' => 'pgsql']);
+
             return;
         }
 

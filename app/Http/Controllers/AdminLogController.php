@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\View\View;
 
 class AdminLogController extends Controller
 {
@@ -12,7 +12,7 @@ class AdminLogController extends Controller
 
     private const MAX_LINES = 300;
 
-    public function __invoke(Request $request): \Illuminate\Http\Response
+    public function __invoke(Request $request): Response
     {
         Gate::authorize('view-application-logs');
 

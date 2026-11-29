@@ -52,10 +52,11 @@ class SyncDatabaseCommand extends Command
 
         if ($from === $to) {
             $this->error("Source and destination connections cannot be the same ('{$from}').");
+
             return self::FAILURE;
         }
 
-        $this->info("=== MindCare Database Sync ===");
+        $this->info('=== MindCare Database Sync ===');
         $this->line("Source:      <comment>{$from}</comment>");
         $this->line("Destination: <comment>{$to}</comment>");
 
@@ -64,7 +65,8 @@ class SyncDatabaseCommand extends Command
             DB::connection($from)->getPdo();
             $this->info("✓ Connected to source [{$from}]");
         } catch (Throwable $e) {
-            $this->error("✕ Could not connect to source [{$from}]: " . $e->getMessage());
+            $this->error("✕ Could not connect to source [{$from}]: ".$e->getMessage());
+
             return self::FAILURE;
         }
 
@@ -72,7 +74,8 @@ class SyncDatabaseCommand extends Command
             DB::connection($to)->getPdo();
             $this->info("✓ Connected to destination [{$to}]");
         } catch (Throwable $e) {
-            $this->error("✕ Could not connect to destination [{$to}]: " . $e->getMessage());
+            $this->error("✕ Could not connect to destination [{$to}]: ".$e->getMessage());
+
             return self::FAILURE;
         }
 
@@ -87,11 +90,13 @@ class SyncDatabaseCommand extends Command
         foreach ($tables as $table) {
             if (! Schema::connection($from)->hasTable($table)) {
                 $results[] = [$table, 0, 'Skipped (missing in source)'];
+
                 continue;
             }
 
             if (! Schema::connection($to)->hasTable($table)) {
                 $results[] = [$table, 0, 'Skipped (missing in destination)'];
+
                 continue;
             }
 
@@ -118,7 +123,7 @@ class SyncDatabaseCommand extends Command
 
                 $results[] = [$table, $count, 'Synced ✓'];
             } catch (Throwable $e) {
-                $results[] = [$table, 0, 'Failed: ' . $e->getMessage()];
+                $results[] = [$table, 0, 'Failed: '.$e->getMessage()];
             }
         }
 
@@ -161,4 +166,3 @@ class SyncDatabaseCommand extends Command
         }
     }
 }
-

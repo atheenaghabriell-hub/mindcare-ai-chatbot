@@ -4,10 +4,11 @@
 
 - `.env.example` — **Development Only / Deployment Related**: safe local defaults and variable names; contains no real secrets.
 - `.github/workflows/ci.yml` — **Development Only / Deployment Related**: verifies migrations and tests on MySQL and PostgreSQL.
+- `.github/workflows/neon-migrate.yml` — **Deployment Related**: manually applies reviewed migrations to Neon.
 - `.github/workflows/retention-cleanup.yml` — **Deployment Related**: daily best-effort cleanup using GitHub Actions and Neon secrets.
 - `docs/DEPLOYMENT-RENDER-NEON-GITHUB.md` — **Deployment Related**: operator instructions and hosting limitation below.
 
-The Laravel application is deployed to Render using the single `Dockerfile` and `render.yaml` Blueprint. This does not require Docker Compose or container orchestration. Keep actual credentials in ignored local `.env`, GitHub Actions secrets, or Render's secret environment variables.
+The Laravel application can be deployed to Render using the single `Dockerfile` and `render.yaml` Blueprint. Local Docker Compose instructions are in `README.md`. Keep actual credentials in ignored local environment files, GitHub Actions secrets, or Render's secret environment variables.
 
 ## Local XAMPP and MySQL
 
@@ -31,7 +32,7 @@ Then run `php artisan config:clear` and `php artisan migrate`. Start MySQL in XA
 3. Push the source to a private GitHub repository if your thesis data or code requires restricted access.
 4. Require the `Laravel CI` workflow to pass before merging. It migrates and tests both MySQL and PostgreSQL and builds the frontend.
 5. After the first push, configure branch protection to require the MySQL, PostgreSQL, and Frontend build checks before merging.
-6. Add GitHub Actions secrets `NEON_DATABASE_URL` (pooled connection URL) and `APP_KEY` for the daily retention workflow. Add `NEON_MIGRATION_URL` (direct, non-pooled URL) for the manual migration workflow. Add repository variable `NEON_PROJECT_ID` and secret `NEON_API_KEY` for the optional pull-request preview-branch workflow. The scheduled workflow is best-effort and GitHub may delay scheduled runs; verify run history regularly.
+6. Add GitHub Actions secrets `NEON_DATABASE_URL` (pooled connection URL) and `APP_KEY` for the daily retention workflow. Add `NEON_MIGRATION_URL` (direct, non-pooled URL) for the manual migration workflow. The scheduled workflow is best-effort and GitHub may delay scheduled runs; verify run history regularly.
 
 Never store Neon or Gemini credentials in GitHub source or commit messages. If credentials were ever committed, rotate them even after removing the file.
 
