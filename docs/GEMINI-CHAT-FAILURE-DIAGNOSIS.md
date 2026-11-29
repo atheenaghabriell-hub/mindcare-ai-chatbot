@@ -34,7 +34,7 @@ Gemini failures can originate from:
 
 - missing `GEMINI_API_KEY` or `GEMINI_MODEL`;
 - a non-success HTTP response, such as a credential/model permission error, quota/rate limit, or provider outage;
-- connection failures or the 30-second timeout;
+- connection failures or the 20-second per-attempt timeout (the service tries at most twice);
 - a successful HTTP response with no text candidate, including a safety-blocked response.
 
 The application logs:

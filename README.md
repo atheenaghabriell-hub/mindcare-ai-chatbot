@@ -27,7 +27,7 @@ A web-based AI Mental Health Support Chatbot developed for capstone research.
    ```powershell
    Copy-Item .env.docker.example .env.docker
    ```
-2. Set `DB_URL` to your Neon pooled connection URL and keep it private. Generate an application key:
+2. Set `DB_URL` to your Neon pooled connection URL. Set `GEMINI_API_KEY` to your Google AI Studio key and `GEMINI_MODEL` to a model ID available to that project. Both Gemini settings are read by Laravel on the server; do not expose the key in browser code or a `VITE_*` variable. Generate an application key:
    ```powershell
    docker compose build
    docker compose run --rm app php artisan key:generate --show
